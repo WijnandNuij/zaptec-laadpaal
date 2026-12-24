@@ -1,0 +1,22 @@
+[project]
+name = "zaptec-laadpaal"
+version = "0.1.0"
+description = "Haal Zaptec laadpaal historie op via de API en exporteer werkelijke laadtijden (o.a. Eco-modus) naar CSV."
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "httpx>=0.28.0",
+    "python-dotenv>=1.0.1",
+    "tzdata>=2025.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from zaptec_export import (
+from zaptec_laadpaal.zaptec_export import (
     DEFAULT_TIMEZONE,
     format_number,
     get_field,

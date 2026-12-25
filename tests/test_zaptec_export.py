@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from zaptec_export import resolve_decimal_separator, session_to_csv_row, write_csv
+from zaptec_laadpaal.zaptec_export import resolve_decimal_separator, session_to_csv_row, write_csv
 
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 

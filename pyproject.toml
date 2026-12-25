@@ -1,7 +1,11 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "zaptec-laadpaal"
-version = "0.1.0"
-description = "Haal Zaptec laadpaal historie op via de API en exporteer werkelijke laadtijden (o.a. Eco-modus) naar CSV."
+version = "0.2.0"
+description = "Haal Zaptec laadpaal historie op via de API en bereken werkelijke laadtijden (o.a. Eco-modus) en dynamische kosten."
 readme = "README.md"
 requires-python = ">=3.15"
 dependencies = [
@@ -10,13 +14,15 @@ dependencies = [
     "tzdata>=2025.1",
 ]
 
+[project.scripts]
+zaptec-export = "zaptec_laadpaal.zaptec_export:main"
+energy-prices = "zaptec_laadpaal.energy_prices:main"
+calculate-costs = "zaptec_laadpaal.calculate_costs:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",
 ]
 
-[tool.uv]
-package = false
-
-[tool.pytest.ini_options]
-pythonpath = ["."]
+[tool.hatch.build.targets.wheel]
+packages = ["src/zaptec_laadpaal"]

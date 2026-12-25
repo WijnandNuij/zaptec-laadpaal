@@ -21,8 +21,8 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-from energy_prices import load_price_cache, utc_hour_key
-from zaptec_export import (
+from zaptec_laadpaal.energy_prices import load_price_cache, utc_hour_key
+from zaptec_laadpaal.zaptec_export import (
     CSV_COLUMNS as SESSION_CSV_COLUMNS,
     DEFAULT_MIN_KWH,
     DEFAULT_TIMEZONE,
@@ -420,7 +420,7 @@ def main(argv: list[str] | None = None) -> int:
     if not prices_path.exists():
         print(
             f"Fout: prijzenbestand niet gevonden: {prices_path}. "
-            f"Draai eerst: uv run energy_prices.py --from-sessions {sessions_path}",
+            f"Draai eerst: uv run energy-prices --from-sessions {sessions_path}",
             file=sys.stderr,
         )
         return 1
@@ -476,7 +476,7 @@ def main(argv: list[str] | None = None) -> int:
         sample = ", ".join(sorted(all_missing_hours)[:5])
         print(
             f"Waarschuwing: {len(all_missing_hours)} uurprijzen ontbraken in {prices_path} "
-            f"(o.a. {sample}). Draai: uv run energy_prices.py --from-sessions {sessions_path}",
+            f"(o.a. {sample}). Draai: uv run energy-prices --from-sessions {sessions_path}",
             file=sys.stderr,
         )
 

@@ -66,18 +66,20 @@ Het script genereert een CSV-bestand (UTF-8, geschikt voor Excel en verdere data
 ```text
 zaptec_laadpaal/
 ├── README.md
-├── .python-version       # Python 3.15.3 (beheerd via uv)
-├── pyproject.toml        # Projectconfiguratie & dependencies (httpx, python-dotenv, tzdata)
-├── uv.lock               # Lockfile voor reproduceerbare installs
-├── .env.example          # Voorbeeldconfiguratie (zonder wachtwoorden)
+├── pyproject.toml               # Projectconfiguratie (Python 3.15+), dependencies & CLI-scripts
+├── uv.lock                      # Lockfile voor reproduceerbare installs
+├── .env.example                 # Voorbeeldconfiguratie (zonder wachtwoorden)
 ├── .gitignore
-├── zaptec_export.py      # 1. Haalt Zaptec-sessies op → raw_sessions.json + zaptec_sessies.csv
-├── energy_prices.py      # 2. Haalt EPEX-uurprijzen op (EnergyZero) → energy_prices.json (+ optioneel CSV)
-├── calculate_costs.py    # 3. Combineert sessies + prijzen + ERE → zaptec_kosten.csv
+├── src/
+│   └── zaptec_laadpaal/
+│       ├── __init__.py
+│       ├── zaptec_export.py     # 1. Haalt Zaptec-sessies op → raw_sessions.json + zaptec_sessies.csv
+│       ├── energy_prices.py     # 2. Haalt EPEX-uurprijzen op (EnergyZero) → energy_prices.json (+ optioneel CSV)
+│       └── calculate_costs.py   # 3. Combineert sessies + prijzen + ERE → zaptec_kosten.csv
 ├── tests/
 │   ├── test_zaptec_export.py
 │   └── test_costs.py
-└── output/               # Map voor JSON-caches en CSV-exports (staat in .gitignore)
+└── output/                      # Map voor JSON-caches en CSV-exports (staat in .gitignore)
 ```
 
 ---
@@ -128,23 +130,23 @@ Daarnaast wordt de geschatte **Zeres ERE-vergoeding** (standaard `€ 0,11/kWh`,
 
 ---
 
-## Gebruik (met `uv` & Python 3.15.3)
+## Gebruik (met `uv` & Python 3.15+)
 
 ```powershell
-# 1. Environment synchroniseren met Python 3.15.3 via uv
+# 1. Environment synchroniseren via uv
 uv sync
 
 # 2. Zaptec-sessies ophalen (raw JSON + losse sessie-CSV)
-uv run zaptec_export.py --from 2026-11-01 --to 2026-12-24 --dump-json output/raw_sessions.json
+uv run zaptec-export --from 2026-11-01 --to 2026-12-24 --dump-json output/raw_sessions.json
 
 # 3. Bijbehorende EPEX-uurprijzen ophalen & cachen (optioneel met --csv voor losse prijzen-CSV)
-uv run energy_prices.py --from-sessions output/raw_sessions.json --csv output/energy_prices.csv
+uv run energy-prices --from-sessions output/raw_sessions.json --csv output/energy_prices.csv
 
 # 4. Gecombineerde kosten-CSV berekenen (offline, met Budget Thuis tarieven + Zeres ERE)
-uv run calculate_costs.py
+uv run calculate-costs
 
 #    Of met afwijkende ERE-vergoeding (bijv. na kwartaalafrekening van Zeres):
-uv run calculate_costs.py --ere-rate 0.12
+uv run calculate-costs --ere-rate 0.12
 ```
 
 ### Tests draaien
@@ -158,7 +160,7 @@ uv run pytest
 ## Vervolgstappen (Roadmap)
 
 - [x] Projectopzet en ontwerp vastleggen in `README.md`
-- [x] Project initialiseren met `uv` (`pyproject.toml`, `.python-version` op `3.15.3`, `.gitignore`, `.env.example`)
+- [x] Project initialiseren met `uv` (`pyproject.toml`, `.gitignore`, `.env.example`)
 - [x] `zaptec_export.py` bouwen met interactieve wachtwoordprompt (`getpass`), cursor-paginering en Eco-modus `EnergyDetails`-analyse
 - [x] Eerste echte API-run uitgevoerd en Zaptec Go 2 OCMF-intervaltijden geverifieerd
 - [x] Losse EPEX-prijzenmodule (`energy_prices.py` met JSON-cache) en kostenberekening (`calculate_costs.py` met Budget Thuis + Zeres ERE) gebouwd

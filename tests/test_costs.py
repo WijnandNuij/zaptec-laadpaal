@@ -78,6 +78,7 @@ def test_dynamic_cost_and_ere_calculation(tmp_path: Path) -> None:
         energy_tax_incl_vat=0.10,
         vat_rate=0.21,
         ere_rate_eur_kwh=0.10,
+        public_charge_rate_eur_kwh=0.40,
     )
 
     result = calculate_session_cost(session, prices=prices, tariff=tariff)
@@ -86,6 +87,7 @@ def test_dynamic_cost_and_ere_calculation(tmp_path: Path) -> None:
     # Bruto = 20 * 0.3015 = € 6.03
     # ERE = 20 * 0.10 = € 2.00
     # Netto = € 4.03 -> 0.2015 €/kWh
+    # Openbaar = 20 * 0.40 = € 8.00 -> besparing = € 3.97
     assert result.missing_hours == ()
     assert result.avg_epex_excl_vat_eur_kwh == pytest.approx(0.15)
     assert result.avg_all_in_eur_kwh == pytest.approx(0.3015)
@@ -93,6 +95,9 @@ def test_dynamic_cost_and_ere_calculation(tmp_path: Path) -> None:
     assert result.ere_rebate_eur == pytest.approx(2.00)
     assert result.net_cost_eur == pytest.approx(4.03)
     assert result.net_eur_kwh == pytest.approx(0.2015)
+    assert result.public_rate_eur_kwh == pytest.approx(0.40)
+    assert result.public_cost_eur == pytest.approx(8.00)
+    assert result.savings_vs_public_eur == pytest.approx(3.97)
 
     row, missing = session_to_combined_row(
         session, prices=prices, tariff=tariff, tz=AMSTERDAM, decimal_sep=","
@@ -102,12 +107,18 @@ def test_dynamic_cost_and_ere_calculation(tmp_path: Path) -> None:
     assert row["ere_rebate_eur"] == "2,00"
     assert row["net_cost_eur"] == "4,03"
     assert row["ere_rate_eur_kwh"] == "0,100"
+    assert row["public_rate_eur_kwh"] == "0,400"
+    assert row["public_cost_eur"] == "8,00"
+    assert row["savings_vs_public_eur"] == "3,97"
 
     out_csv = tmp_path / "zaptec_kosten.csv"
     write_combined_csv([row], out_csv, delimiter=";")
     text = out_csv.read_text(encoding="utf-8-sig")
-    assert ";gross_cost_eur;ere_rate_eur_kwh;ere_rebate_eur;net_cost_eur;net_eur_kwh" in text
-    assert ";6,03;0,100;2,00;4,03;" in text
+    assert (
+        ";gross_cost_eur;ere_rate_eur_kwh;ere_rebate_eur;net_cost_eur;net_eur_kwh;"
+        "public_rate_eur_kwh;public_cost_eur;savings_vs_public_eur"
+    ) in text
+    assert ";6,03;0,100;2,00;4,03;0,20150;0,400;8,00;3,97" in text
 
 
 def test_missing_price_hour_reports_missing() -> None:

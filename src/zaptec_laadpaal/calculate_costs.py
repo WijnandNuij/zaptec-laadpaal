@@ -40,6 +40,7 @@ DEFAULT_MARKUP_INCL_VAT = 0.0
 DEFAULT_ENERGY_TAX_INCL_VAT = 0.0
 DEFAULT_VAT_RATE = 0.21
 DEFAULT_ERE_RATE_EUR_KWH = 0.0
+DEFAULT_PUBLIC_CHARGE_RATE_EUR_KWH = 0.0
 
 COST_EXTRA_COLUMNS = [
     "avg_epex_excl_vat_eur_kwh",
@@ -49,6 +50,9 @@ COST_EXTRA_COLUMNS = [
     "ere_rebate_eur",
     "net_cost_eur",
     "net_eur_kwh",
+    "public_rate_eur_kwh",
+    "public_cost_eur",
+    "savings_vs_public_eur",
 ]
 
 COMBINED_CSV_COLUMNS = [*SESSION_CSV_COLUMNS, *COST_EXTRA_COLUMNS]
@@ -62,6 +66,7 @@ class TariffConfig:
     energy_tax_incl_vat: float = DEFAULT_ENERGY_TAX_INCL_VAT
     vat_rate: float = DEFAULT_VAT_RATE
     ere_rate_eur_kwh: float = DEFAULT_ERE_RATE_EUR_KWH
+    public_charge_rate_eur_kwh: float = DEFAULT_PUBLIC_CHARGE_RATE_EUR_KWH
 
     def all_in_price_eur_kwh(self, epex_excl_vat: float) -> float:
         """Bereken all-in kWh-prijs incl. btw op basis van kale EPEX-uurprijs."""
@@ -70,7 +75,7 @@ class TariffConfig:
 
 @dataclass(frozen=True)
 class SessionCostResult:
-    """Berekende kosten en ERE-vergoeding voor één laadsessie."""
+    """Berekende kosten, ERE-vergoeding en vergelijking met openbaar laden."""
 
     avg_epex_excl_vat_eur_kwh: float | None
     avg_all_in_eur_kwh: float | None
@@ -79,6 +84,9 @@ class SessionCostResult:
     ere_rebate_eur: float | None
     net_cost_eur: float | None
     net_eur_kwh: float | None
+    public_rate_eur_kwh: float
+    public_cost_eur: float | None
+    savings_vs_public_eur: float | None
     missing_hours: tuple[str, ...]
 
 
@@ -147,6 +155,11 @@ def calculate_session_cost(
         if total_energy_kwh is not None
         else None
     )
+    public_cost = (
+        total_energy_kwh * tariff.public_charge_rate_eur_kwh
+        if total_energy_kwh is not None
+        else None
+    )
 
     energy_details = get_field(session, "energyDetails", default=[])
     if not isinstance(energy_details, list) or not energy_details:
@@ -158,6 +171,9 @@ def calculate_session_cost(
             ere_rebate_eur=ere_rebate,
             net_cost_eur=None,
             net_eur_kwh=None,
+            public_rate_eur_kwh=tariff.public_charge_rate_eur_kwh,
+            public_cost_eur=public_cost,
+            savings_vs_public_eur=None,
             missing_hours=(),
         )
 
@@ -177,6 +193,9 @@ def calculate_session_cost(
             ere_rebate_eur=0.0,
             net_cost_eur=0.0,
             net_eur_kwh=None,
+            public_rate_eur_kwh=tariff.public_charge_rate_eur_kwh,
+            public_cost_eur=0.0,
+            savings_vs_public_eur=0.0,
             missing_hours=(),
         )
 
@@ -207,19 +226,24 @@ def calculate_session_cost(
             ere_rebate_eur=ere_rebate,
             net_cost_eur=None,
             net_eur_kwh=None,
+            public_rate_eur_kwh=tariff.public_charge_rate_eur_kwh,
+            public_cost_eur=public_cost,
+            savings_vs_public_eur=None,
             missing_hours=tuple(missing_hours),
         )
 
     avg_epex = epex_cost_sum / priced_kwh_sum
     avg_all_in = gross_cost_sum / priced_kwh_sum
 
-    # Gebruik het exacte sessietotaal voor bruto/ERE als dat aanwezig is (voorkomt
+    # Gebruik het exacte sessietotaal voor bruto/ERE/openbaar als dat aanwezig is (voorkomt
     # afrondingsverschil van 0,001 kWh tussen som van intervallen en totaal).
     effective_kwh = total_energy_kwh if total_energy_kwh and total_energy_kwh > 0 else priced_kwh_sum
     gross_cost = avg_all_in * effective_kwh
     ere_rebate = effective_kwh * tariff.ere_rate_eur_kwh
     net_cost = gross_cost - ere_rebate
     net_per_kwh = net_cost / effective_kwh if effective_kwh > 0 else None
+    public_cost = effective_kwh * tariff.public_charge_rate_eur_kwh
+    savings_vs_public = public_cost - net_cost
 
     return SessionCostResult(
         avg_epex_excl_vat_eur_kwh=avg_epex,
@@ -229,6 +253,9 @@ def calculate_session_cost(
         ere_rebate_eur=ere_rebate,
         net_cost_eur=net_cost,
         net_eur_kwh=net_per_kwh,
+        public_rate_eur_kwh=tariff.public_charge_rate_eur_kwh,
+        public_cost_eur=public_cost,
+        savings_vs_public_eur=savings_vs_public,
         missing_hours=(),
     )
 
@@ -265,6 +292,9 @@ def session_to_combined_row(
         "ere_rebate_eur": format_number(cost.ere_rebate_eur, 2, decimal_sep),
         "net_cost_eur": format_number(cost.net_cost_eur, 2, decimal_sep),
         "net_eur_kwh": format_number(cost.net_eur_kwh, 5, decimal_sep),
+        "public_rate_eur_kwh": format_number(cost.public_rate_eur_kwh, 3, decimal_sep),
+        "public_cost_eur": format_number(cost.public_cost_eur, 2, decimal_sep),
+        "savings_vs_public_eur": format_number(cost.savings_vs_public_eur, 2, decimal_sep),
     }
     return combined, cost.missing_hours
 
@@ -349,6 +379,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--public-rate",
+        type=float,
+        default=None,
+        help=(
+            "Vast vergelijkingstarief voor openbaar laden in €/kWh "
+            f"(standaard uit PUBLIC_CHARGE_RATE_EUR_KWH of {DEFAULT_PUBLIC_CHARGE_RATE_EUR_KWH})."
+        ),
+    )
+    parser.add_argument(
         "--delimiter",
         default=";",
         help="CSV-scheidingsteken (standaard ';' voor NL Excel/Google Sheets).",
@@ -406,6 +445,13 @@ def main(argv: list[str] | None = None) -> int:
                 if args.ere_rate is not None
                 else _env_float("ERE_RATE_EUR_KWH", DEFAULT_ERE_RATE_EUR_KWH)
             ),
+            public_charge_rate_eur_kwh=(
+                args.public_rate
+                if args.public_rate is not None
+                else _env_float(
+                    "PUBLIC_CHARGE_RATE_EUR_KWH", DEFAULT_PUBLIC_CHARGE_RATE_EUR_KWH
+                )
+            ),
         )
     except ValueError as exc:
         print(f"Fout in tarief-instellingen (.env/CLI): {exc}", file=sys.stderr)
@@ -439,6 +485,7 @@ def main(argv: list[str] | None = None) -> int:
     total_gross = 0.0
     total_ere = 0.0
     total_net = 0.0
+    total_public = 0.0
     priced_sessions = 0
 
     for session in raw_sessions:
@@ -467,6 +514,7 @@ def main(argv: list[str] | None = None) -> int:
             total_gross += cost.gross_cost_eur
             total_ere += cost.ere_rebate_eur or 0.0
             total_net += cost.net_cost_eur
+            total_public += cost.public_cost_eur or 0.0
 
     rows.sort(key=lambda r: r["session_start"])
     output_path = Path(args.output)
@@ -485,7 +533,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(
         f"Tarieven: inkoop={tariff.markup_incl_vat:.5f}, belasting={tariff.energy_tax_incl_vat:.5f}, "
-        f"btw={tariff.vat_rate * 100:.0f}%, ERE={tariff.ere_rate_eur_kwh:.3f} €/kWh."
+        f"btw={tariff.vat_rate * 100:.0f}%, ERE={tariff.ere_rate_eur_kwh:.3f}, "
+        f"openbaar={tariff.public_charge_rate_eur_kwh:.3f} €/kWh."
     )
     if priced_sessions > 0:
         avg_net = total_net / total_kwh if total_kwh > 0 else 0.0
@@ -493,6 +542,12 @@ def main(argv: list[str] | None = None) -> int:
             f"Totaal ({total_kwh:.2f} kWh): bruto € {total_gross:.2f} | "
             f"ERE -€ {total_ere:.2f} | netto € {total_net:.2f} (gem. € {avg_net:.4f}/kWh)."
         )
+        if tariff.public_charge_rate_eur_kwh > 0:
+            total_savings = total_public - total_net
+            print(
+                f"Vergelijk openbaar (€ {tariff.public_charge_rate_eur_kwh:.3f}/kWh): "
+                f"€ {total_public:.2f} | besparing thuis (netto): € {total_savings:.2f}."
+            )
     return 0
 
 

@@ -108,6 +108,7 @@ ENERGY_MARKUP_INCL_VAT=0.02000
 ENERGY_TAX_INCL_VAT=0.10000
 ENERGY_VAT_RATE=0.21
 ERE_RATE_EUR_KWH=0.10
+PUBLIC_CHARGE_RATE_EUR_KWH=0.40
 ```
 
 ---
@@ -128,6 +129,9 @@ Daarnaast kun je een geschatte **ERE-vergoeding** (instelbaar via `ERE_RATE_EUR_
 - `ere_rebate_eur` — geschatte ERE-vergoeding
 - `net_cost_eur` — netto laadkosten na ERE-vergoeding
 - `net_eur_kwh` — netto prijs per kWh na ERE-vergoeding
+- `public_rate_eur_kwh` — ingesteld vast vergelijkingstarief voor openbaar laden (`PUBLIC_CHARGE_RATE_EUR_KWH` of `--public-rate`)
+- `public_cost_eur` — totale sessiekosten tegen het vaste openbare laadtarief
+- `savings_vs_public_eur` — besparing thuis (netto) t.o.v. openbaar laden (`public_cost_eur - net_cost_eur`)
 
 ---
 

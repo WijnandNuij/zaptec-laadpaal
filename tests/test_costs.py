@@ -1,4 +1,4 @@
-"""Unit tests voor EPEX-prijsparsing en Budget Thuis + Zeres ERE kostenberekening."""
+"""Unit tests voor EPEX-prijsparsing en dynamische kosten- en ERE-berekening."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def test_parse_energyzero_day_response() -> None:
     assert parsed["2026-12-09T00:00:00Z"]["epex_incl_vat"] == pytest.approx(0.1815)
 
 
-def test_budget_thuis_cost_and_zeres_ere_calculation(tmp_path: Path) -> None:
+def test_dynamic_cost_and_ere_calculation(tmp_path: Path) -> None:
     """Bereken exacte kosten voor 2 laaduren met verschillende EPEX-prijzen + ERE."""
     # 01:00-02:00 CET (00:00-01:00 UTC): 10 kWh @ EPEX 0.10 excl btw
     # 02:00-03:00 CET (01:00-02:00 UTC): 10 kWh @ EPEX 0.20 excl btw
@@ -74,40 +74,40 @@ def test_budget_thuis_cost_and_zeres_ere_calculation(tmp_path: Path) -> None:
         "2026-12-09T01:00:00Z": {"epex_excl_vat": 0.20},
     }
     tariff = TariffConfig(
-        markup_incl_vat=0.01682,
-        energy_tax_incl_vat=0.11085,
+        markup_incl_vat=0.02,
+        energy_tax_incl_vat=0.10,
         vat_rate=0.21,
-        ere_rate_eur_kwh=0.11,
+        ere_rate_eur_kwh=0.10,
     )
 
     result = calculate_session_cost(session, prices=prices, tariff=tariff)
     # Gemiddelde EPEX excl btw = 0.15 -> incl btw = 0.1815
-    # All-in = 0.1815 + 0.01682 + 0.11085 = 0.30917 €/kWh
-    # Bruto = 20 * 0.30917 = € 6.1834
-    # ERE = 20 * 0.11 = € 2.20
-    # Netto = € 3.9834 -> 0.19917 €/kWh
+    # All-in = 0.1815 + 0.02 + 0.10 = 0.3015 €/kWh
+    # Bruto = 20 * 0.3015 = € 6.03
+    # ERE = 20 * 0.10 = € 2.00
+    # Netto = € 4.03 -> 0.2015 €/kWh
     assert result.missing_hours == ()
     assert result.avg_epex_excl_vat_eur_kwh == pytest.approx(0.15)
-    assert result.avg_all_in_eur_kwh == pytest.approx(0.30917)
-    assert result.gross_cost_eur == pytest.approx(6.1834)
-    assert result.ere_rebate_eur == pytest.approx(2.20)
-    assert result.net_cost_eur == pytest.approx(3.9834)
-    assert result.net_eur_kwh == pytest.approx(0.19917)
+    assert result.avg_all_in_eur_kwh == pytest.approx(0.3015)
+    assert result.gross_cost_eur == pytest.approx(6.03)
+    assert result.ere_rebate_eur == pytest.approx(2.00)
+    assert result.net_cost_eur == pytest.approx(4.03)
+    assert result.net_eur_kwh == pytest.approx(0.2015)
 
     row, missing = session_to_combined_row(
         session, prices=prices, tariff=tariff, tz=AMSTERDAM, decimal_sep=","
     )
     assert missing == ()
-    assert row["gross_cost_eur"] == "6,18"
-    assert row["ere_rebate_eur"] == "2,20"
-    assert row["net_cost_eur"] == "3,98"
-    assert row["ere_rate_eur_kwh"] == "0,110"
+    assert row["gross_cost_eur"] == "6,03"
+    assert row["ere_rebate_eur"] == "2,00"
+    assert row["net_cost_eur"] == "4,03"
+    assert row["ere_rate_eur_kwh"] == "0,100"
 
     out_csv = tmp_path / "zaptec_kosten.csv"
     write_combined_csv([row], out_csv, delimiter=";")
     text = out_csv.read_text(encoding="utf-8-sig")
     assert ";gross_cost_eur;ere_rate_eur_kwh;ere_rebate_eur;net_cost_eur;net_eur_kwh" in text
-    assert ";6,18;0,110;2,20;3,98;" in text
+    assert ";6,03;0,100;2,00;4,03;" in text
 
 
 def test_missing_price_hour_reports_missing() -> None:

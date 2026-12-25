@@ -102,29 +102,30 @@ ZAPTEC_USERNAME=jouw@email.nl
 ZAPTEC_CHARGER_ID=
 ZAPTEC_INSTALLATION_ID=
 
-# Budget Thuis dynamisch contract (2026, incl. 21% btw) & Zeres ERE-vergoeding
-ENERGY_MARKUP_INCL_VAT=0.01682
-ENERGY_TAX_INCL_VAT=0.11085
+# Voorbeeldtarieven dynamisch contract (incl. btw) & optionele ERE-vergoeding
+# Vul in je lokale .env de bedragen uit jouw eigen energiecontract in:
+ENERGY_MARKUP_INCL_VAT=0.02000
+ENERGY_TAX_INCL_VAT=0.10000
 ENERGY_VAT_RATE=0.21
-ERE_RATE_EUR_KWH=0.11
+ERE_RATE_EUR_KWH=0.10
 ```
 
 ---
 
-## Dynamische stroomprijzen (Budget Thuis) & ERE-vergoeding (Zeres)
+## Dynamische stroomprijzen (EPEX) & ERE-vergoeding
 
-Budget Thuis gebruikt Nederlandse **EPEX Spot uurprijzen**. Met `energy_prices.py` worden die gratis (zonder API-key) opgehaald via de publieke EnergyZero API en lokaal gecachet in `output/energy_prices.json`.
+Nederlandse dynamische energiecontracten zijn gebaseerd op **EPEX Spot uurprijzen**. Met `energy-prices` worden die gratis (zonder API-key) opgehaald via de publieke EnergyZero API en lokaal gecachet in `output/energy_prices.json`.
 
-Met `calculate_costs.py` wordt voor elke laadsessie de exacte uur-voor-uur kostprijs berekend:
+Met `calculate-costs` wordt voor elke laadsessie de uur-voor-uur kostprijs berekend met de tarieven uit jouw `.env` (of via CLI-opties):
 
-$$\text{All-in uurprijs} = (\text{EPEX}_{\text{excl. btw}} \times 1{,}21) + \text{Inkoopvergoeding}_{\text{incl. btw}} + \text{Energiebelasting}_{\text{incl. btw}}$$
+$$\text{All-in uurprijs} = (\text{EPEX}_{\text{excl. btw}} \times (1 + \text{btw})) + \text{Inkoopvergoeding}_{\text{incl. btw}} + \text{Energiebelasting}_{\text{incl. btw}}$$
 
-Daarnaast wordt de geschatte **Zeres ERE-vergoeding** (standaard `€ 0,11/kWh`, instelbaar via `ERE_RATE_EUR_KWH` of `--ere-rate`) verrekend in de extra kolommen van `output/zaptec_kosten.csv`:
+Daarnaast kun je een geschatte **ERE-vergoeding** (instelbaar via `ERE_RATE_EUR_KWH` in `.env` of `--ere-rate`) meenemen in de extra kolommen van `output/zaptec_kosten.csv`:
 - `avg_epex_excl_vat_eur_kwh` — gewogen gemiddelde kale EPEX-prijs tijdens jouw laaduren
-- `avg_all_in_eur_kwh` — gewogen gemiddelde all-in Budget Thuis tarief
+- `avg_all_in_eur_kwh` — gewogen gemiddelde all-in kWh-tarief voor de sessie
 - `gross_cost_eur` — bruto laadkosten (incl. btw)
 - `ere_rate_eur_kwh` — gebruikte ERE-vergoeding per kWh
-- `ere_rebate_eur` — geschatte ERE-vergoeding via Zeres
+- `ere_rebate_eur` — geschatte ERE-vergoeding
 - `net_cost_eur` — netto laadkosten na ERE-vergoeding
 - `net_eur_kwh` — netto prijs per kWh na ERE-vergoeding
 
@@ -137,16 +138,16 @@ Daarnaast wordt de geschatte **Zeres ERE-vergoeding** (standaard `€ 0,11/kWh`,
 uv sync
 
 # 2. Zaptec-sessies ophalen (raw JSON + losse sessie-CSV)
-uv run zaptec-export --from 2026-11-01 --to 2026-12-24 --dump-json output/raw_sessions.json
+uv run zaptec-export --from 2026-01-01 --to 2026-01-31 --dump-json output/raw_sessions.json
 
 # 3. Bijbehorende EPEX-uurprijzen ophalen & cachen (optioneel met --csv voor losse prijzen-CSV)
 uv run energy-prices --from-sessions output/raw_sessions.json --csv output/energy_prices.csv
 
-# 4. Gecombineerde kosten-CSV berekenen (offline, met Budget Thuis tarieven + Zeres ERE)
+# 4. Gecombineerde kosten-CSV berekenen (offline, met tarieven uit .env)
 uv run calculate-costs
 
-#    Of met afwijkende ERE-vergoeding (bijv. na kwartaalafrekening van Zeres):
-uv run calculate-costs --ere-rate 0.12
+#    Of met afwijkende ERE-vergoeding via CLI:
+uv run calculate-costs --ere-rate 0.10
 ```
 
 ### Tests draaien
@@ -163,4 +164,4 @@ uv run pytest
 - [x] Project initialiseren met `uv` (`pyproject.toml`, `.gitignore`, `.env.example`)
 - [x] `zaptec_export.py` bouwen met interactieve wachtwoordprompt (`getpass`), cursor-paginering en Eco-modus `EnergyDetails`-analyse
 - [x] Eerste echte API-run uitgevoerd en Zaptec Go 2 OCMF-intervaltijden geverifieerd
-- [x] Losse EPEX-prijzenmodule (`energy_prices.py` met JSON-cache) en kostenberekening (`calculate_costs.py` met Budget Thuis + Zeres ERE) gebouwd
+- [x] Losse EPEX-prijzenmodule (`energy_prices.py` met JSON-cache) en kostenberekening (`calculate_costs.py` met configureerbare tarieven & ERE) gebouwd

@@ -1,8 +1,8 @@
 """Combineer Zaptec-laadsessies met dynamische EPEX-uurprijzen en ERE-vergoeding.
 
 Leest de ruwe Zaptec-sessies (`output/raw_sessions.json`) en de lokale EPEX-
-uurprijzencache (`output/energy_prices.json`), berekent de exacte all-in kosten
-volgens het Budget Thuis dynamisch contract plus de geschatte Zeres ERE-vergoeding,
+uurprijzencache (`output/energy_prices.json`), berekent de all-in stroomkosten op basis
+van de ingestelde tarieven (uit `.env` of CLI) plus eventuele ERE-vergoeding,
 en schrijft een aparte gecombineerde CSV (`output/zaptec_kosten.csv`).
 """
 
@@ -35,11 +35,11 @@ from zaptec_laadpaal.zaptec_export import (
     session_to_csv_row,
 )
 
-# Defaults conform Budget Thuis Dynamisch contract (2026, incl. 21% btw) & Zeres ERE
-DEFAULT_MARKUP_INCL_VAT = 0.01682
-DEFAULT_ENERGY_TAX_INCL_VAT = 0.11085
+# Neutrale defaults (overschrijf via .env of CLI-parameters met je eigen contracttarieven)
+DEFAULT_MARKUP_INCL_VAT = 0.0
+DEFAULT_ENERGY_TAX_INCL_VAT = 0.0
 DEFAULT_VAT_RATE = 0.21
-DEFAULT_ERE_RATE_EUR_KWH = 0.11
+DEFAULT_ERE_RATE_EUR_KWH = 0.0
 
 COST_EXTRA_COLUMNS = [
     "avg_epex_excl_vat_eur_kwh",
@@ -56,7 +56,7 @@ COMBINED_CSV_COLUMNS = [*SESSION_CSV_COLUMNS, *COST_EXTRA_COLUMNS]
 
 @dataclass(frozen=True)
 class TariffConfig:
-    """Tariefparameters voor Budget Thuis dynamisch + Zeres ERE-vergoeding."""
+    """Tariefparameters voor een dynamisch energiecontract en optionele ERE-vergoeding."""
 
     markup_incl_vat: float = DEFAULT_MARKUP_INCL_VAT
     energy_tax_incl_vat: float = DEFAULT_ENERGY_TAX_INCL_VAT
@@ -292,8 +292,8 @@ def _env_float(name: str, default: float) -> float:
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Combineer Zaptec-laadsessies met dynamische EPEX-uurprijzen (Budget Thuis) "
-            "en Zeres ERE-vergoeding naar een aparte CSV."
+            "Combineer Zaptec-laadsessies met dynamische EPEX-uurprijzen "
+            "en optionele ERE-vergoeding naar een aparte CSV."
         )
     )
     parser.add_argument(
@@ -344,7 +344,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help=(
-            "Geschatte Zeres ERE-vergoeding in €/kWh "
+            "Geschatte ERE-vergoeding in €/kWh "
             f"(standaard uit ERE_RATE_EUR_KWH of {DEFAULT_ERE_RATE_EUR_KWH})."
         ),
     )
